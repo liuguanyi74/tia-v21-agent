@@ -1,0 +1,11 @@
+/Loop.exe
+/runs/
+/latest.log
+/*.zip
+*.dpapi
+*.ap21
+*.zap21
+*.dll
+.env
+.env.*
+/mcp.local.json

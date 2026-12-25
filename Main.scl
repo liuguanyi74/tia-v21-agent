@@ -1,0 +1,6 @@
+ORGANIZATION_BLOCK "Main"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+BEGIN
+    %Q0.0 := %I0.0 AND NOT %I0.1;
+END_ORGANIZATION_BLOCK

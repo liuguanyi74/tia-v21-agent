@@ -1,0 +1,14 @@
+[
+  {"name":"sim_create"},
+  {"name":"sim_power_on","arguments":{"instance":"$created"}},
+  {"name":"sim_status","arguments":{"instance":"$created"}},
+  {"name":"sim_write_bit","arguments":{"instance":"$created","address":"I0.0","value":true}},
+  {"name":"sim_read_bit","arguments":{"instance":"$created","address":"I0.0"}},
+  {"name":"sim_write_bit","arguments":{"instance":"$created","address":"I0.0","value":false}},
+  {"name":"sim_write_bit","arguments":{"instance":"$created","address":"M0.0","value":true}},
+  {"name":"sim_write_bit","arguments":{"instance":"$created","address":"M0.0","value":false}},
+  {"name":"sim_read_bit","arguments":{"instance":"$created","address":"Q0.0"}},
+  {"name":"sim_power_off","arguments":{"instance":"$created"}},
+  {"name":"sim_release","arguments":{"instance":"$created"}},
+  {"name":"sim_instances"}
+]
