@@ -2,18 +2,97 @@
 
 通过 CLI 和 MCP 在 Windows 上创建博途 V21 测试工程，将 SCL 编译到虚拟存储卡，并在 PLCSIM Advanced 中运行逻辑测试。仅用于本地仿真。该项目由社区独立开发。
 
-## 运行环境
+## 新主机部署
 
-Windows x64、Node.js 24、Windows PowerShell 5.1、TIA Openness V21 和 PLCSIM Advanced V8.0。无需 npm 安装。西门子软件、许可及 SDK 需自行准备。请按本机安装位置核对 Loop.cs、build.ps1 和 bridge.ps1 中的 DLL 路径。将 mcp.example.json 中的 tia.mjs 路径改为实际绝对路径。普通 PLCSIM V21 未联调。
+在运行博途和 PLCSIM Advanced 的同一台 Windows 主机上部署。先用 CLI 验收，再按需接入 MCP。当前版本使用本机 Softbus 和 stdio，不提供远程服务。
 
-## 第三阶段 GateTest
+### 1. 准备运行环境
 
-在 Windows 注销并重新登录后，确认当前登录令牌包含 Siemens TIA Openness。只关闭博途或重启终端无法刷新原有登录令牌。
+| 组件 | 已验证的配置 |
+|---|---|
+| 操作系统 | Windows x64，版本需符合所装西门子软件的系统要求 |
+| 工程软件 | TIA Portal V21，含支持 S7-1500 的 STEP 7 Professional 和 Openness V21 |
+| 仿真软件 | S7-PLCSIM Advanced V8.0 及其 x64 API。普通 PLCSIM V21 未验证 |
+| 运行与构建 | [Node.js 24.x](https://nodejs.org/en/download)、Windows PowerShell 5.1、.NET Framework 4.8 和下文所列的 x64 编译器 |
+
+西门子软件、许可和 SDK 需自行准备。使用源码 ZIP 无需安装 Git、Visual Studio 或 Python，也无需运行 `npm install`。
+
+### 2. 下载和解压
+
+[下载 main 分支源码 ZIP](https://github.com/liuguanyi74/tia-v21-agent/archive/refs/heads/main.zip)。解压后将含有 `tia.mjs` 的目录重命名为 `tia-v21-agent`，放在当前用户可写的目录。以下示例使用 `C:\Tools\tia-v21-agent`，换目录时请同步修改命令和 MCP 配置。
+
+在 **64 位 Windows PowerShell** 中运行以下检查。三个文件检查都应返回 `True`。
 
 ~~~powershell
-C:\Windows\System32\whoami.exe /groups | Select-String 'Siemens TIA Openness'
+Set-Location -LiteralPath 'C:\Tools\tia-v21-agent'
+node --version
+Test-Path .\tia.mjs
+Test-Path .\Main.scl
+Test-Path 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+~~~
+
+### 3. 配置 Openness 权限
+
+在将来运行 Agent 的用户会话中执行以下命令，记下第一条输出的账户名。如果第二条已显示 `Siemens TIA Openness`，直接进入第 4 步。
+
+~~~powershell
+whoami.exe
+whoami.exe /groups | Select-String 'Siemens TIA Openness'
+~~~
+
+如果缺少该组，请让管理员在目标主机上用 **管理员 PowerShell** 执行以下命令。把示例账户替换为上一步记录的运行账户，尤其注意管理员与运行账户可能不同。该操作会持续授予该账户使用 Openness 的权限。
+
+~~~powershell
+Add-LocalGroupMember -Group 'Siemens TIA Openness' -Member 'COMPUTER\username'
+~~~
+
+若找不到该组，先检查 Openness 安装。加组后请保存工作、**注销 Windows 并重新登录**，再次检查组成员身份。仅重开终端或博途不会刷新登录令牌。后续操作回到普通用户的 PowerShell，重新进入项目目录。参见[西门子权限说明](https://docs.tia.siemens.cloud/r/en-us/v3.2.0/siome-manual/information-model-for-sinumerik/workflows/creating-an-information-model-from-plc-data-of-a-tia-portal-project/granting-permission-for-tia-openness)。
+
+### 4. 核对并修改 DLL 路径
+
+源码中保留了开发机的路径。先把下面两个变量改成目标主机的实际安装目录，再运行检查。若博途安装在 C 盘，可先检查 `C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48`。
+
+~~~powershell
+$api = 'D:\siemens\Portal V21\PublicAPI\V21\net48'
+$sim = 'C:\Program Files (x86)\Common Files\Siemens\PLCSIMADV\API\8.0'
+Test-Path (Join-Path $api 'Siemens.Engineering.Base.dll')
+Test-Path (Join-Path $api 'Siemens.Engineering.Step7.dll')
+Test-Path (Join-Path $sim 'Siemens.Simatic.Simulation.Runtime.Api.x64.dll')
+~~~
+
+三个结果都应为 `True`。**这些变量只用于检查，不会修改源码。** 如果路径有变化，请同步编辑以下文件，保留原有的引号和 C# 字符串前缀。
+
+| 文件 | 博途路径 | PLCSIM Advanced 路径 |
+|---|---|---|
+| [Loop.cs](Loop.cs) | `api` 填目录 | `sim` 填目录 |
+| [build.ps1](build.ps1) | `$api` 填目录 | `$sim` 填目录 |
+| [bridge.ps1](bridge.ps1) | `$tia` 填含 `Siemens.Engineering.Base.dll` 的完整文件路径 | `$sim` 填含 `Siemens.Simatic.Simulation.Runtime.Api.x64.dll` 的完整文件路径 |
+
+### 5. 构建与诊断
+
+在 PLCSIM Advanced 控制面板确认使用本地 PLCSIM（Softbus）通信。工具不会自动切换网络模式。若其他仿真正在使用不同模式，请先协调，避免中断已有任务。
+
+~~~powershell
+Set-Location -LiteralPath 'C:\Tools\tia-v21-agent'
+.\build.ps1
+Test-Path .\Loop.exe
+node tia.mjs doctor
+node smoke.mjs
+~~~
+
+构建成功后会出现 `Loop.exe`。诊断结果应无 `tiaError` 和 `simError`，且 `sim.networkMode` 为 `Softbus`。没有打开工程或注册实例时，空数组是正常结果。`MCP smoke test passed` 表示协议冒烟测试通过，完整验收还需下一步。
+
+### 6. 运行完整验收
+
+保持仓库自带的 `Main.scl` 不变，执行以下命令。首次启动博途可能需要数分钟，若出现 Openness 授权提示，请核实程序和路径后再批准。
+
+~~~powershell
 node tia.mjs gate_loop
 ~~~
+
+**验收通过条件**为退出码 0、`passed: true` 且 `cases` 包含 6 条 PASS。返回的 `project` 和 `report` 是本次工程与报告的绝对路径。测试会创建独立工程、使用仿真许可并在结束时释放虚拟 CPU。若失败，请查看[常见问题](#常见问题)。
+
+## GateTest 测试范围
 
 MCP 工具 gate_loop 参数为 {}。操作时间包括启动 V21 和编译，请为客户端预留数分钟。CLI 会在缺少 Loop.exe 或 Loop.cs 更新后调用 build.ps1，也可单独运行 .\build.ps1。运行 .\Loop.exe --probe 只检查新建空虚拟 CPU 的输入读写和释放。
 
@@ -27,7 +106,7 @@ MCP 工具 gate_loop 参数为 {}。操作时间包括启动 V21 和编译，请
 
 参考 [西门子虚拟存储卡离线下载说明](https://support.industry.siemens.com/cs/attachments/109977691/s7-plcsim_advanced_function_manual_en-US_en-US.pdf#page=65)。
 
-## 快速验证
+## 可选的分项测试
 
 ~~~powershell
 node tia.mjs doctor
@@ -43,11 +122,25 @@ node live.mjs
 
 ## Agent 调用
 
-支持 mcpServers 的客户端可合并 mcp.example.json，其他客户端按其中的 command 和 args 启动 stdio 服务。协议版本 2025-06-18，未改全局配置。更新后重启已有服务。通过 tools/list 获取参数，结果在 content[0].text 中，以 JSON 编码。
+支持 stdio 的客户端可在本机启动 `node tia.mjs mcp`。对于使用 `mcpServers` 的客户端，把下列 `tia-local` 条目合并到现有配置，保留其他服务。也可复制 [mcp.example.json](mcp.example.json) 后修改。JSON 中 Windows 路径的反斜杠要写成双反斜杠。
+
+~~~json
+{
+  "mcpServers": {
+    "tia-local": {
+      "command": "node",
+      "args": ["C:\\Tools\\tia-v21-agent\\tia.mjs", "mcp"]
+    }
+  }
+}
+~~~
+
+如果客户端找不到 Node.js，运行 `(Get-Command node).Source`，将 `command` 改为该可执行文件的绝对路径。重启客户端或重新连接服务，用 `tools/list` 确认能发现 13 个工具。先调用 `doctor`，再调用 `gate_loop`，两者参数均为 `{}`。后者会新建工程并运行完整验收，请为客户端预留数分钟。协议版本为 `2025-06-18`，结果在 `content[0].text` 中，以 JSON 编码。
 
 | 工具 | 参数 | 行为 |
 |---|---|---|
 | doctor / tia_processes / sim_instances | {} | 检查接口、列进程、列实例 |
+| gate_loop | {} | 创建工程、编译、下载至独立虚拟卡并执行六组测试。若当前会话已有自建 CPU，请先调用 sim_release。 |
 | sim_status | instance | 查询状态和 ID |
 | sim_read_bit | instance, address | 读取 I、Q、M 位 |
 | sim_create | {} | 创建一个随机命名的空 CPU，返回 instance 和 storage |
@@ -58,11 +151,22 @@ node live.mjs
 
 同一 MCP 连接中先调用 sim_create，再把返回的精确名称传给后续调用，例如 {"instance":"Agent_实际名称","address":"I0.0","value":true}。结束时调用 sim_release。每个服务进程只管理一个自建实例，不要将同一进程共享给互不信任的客户端。已有实例仅支持查询。会话工具不操作物理 PLC 或网卡。gate_loop 使用独立工程和虚拟存储卡。
 
-CLI 查询示例为 node tia.mjs sim_read_bit PLC_1 Q0.0。改变状态需用 batch 或 MCP。批处理按数组顺序执行，参数中的 "$created" 自动替换为本批创建的实例名。首个错误或回读不符会终止后续步骤并尝试释放，CLI 返回非零退出码。正常批次结束和 MCP 标准输入关闭时也尝试释放。常驻 PowerShell 桥接单次调用超时 60 秒，强制终止后应重新查询实例状态。注销保留西门子 Persistence 目录下对应的虚拟存储，不自动删除文件。
+CLI 查询示例为 node tia.mjs sim_read_bit PLC_1 Q0.0。单独控制仿真实例需用 batch 或 MCP。批处理按数组顺序执行，参数中的 "$created" 自动替换为本批创建的实例名。首个错误或回读不符会终止后续步骤并尝试释放，CLI 返回非零退出码。正常批次结束和 MCP 标准输入关闭时也尝试释放。常驻 PowerShell 桥接单次调用超时 60 秒，强制终止后应重新查询实例状态。注销保留西门子 Persistence 目录下对应的虚拟存储，不自动删除文件。
 
-## 验证边界
+## 常见问题
 
-在 STOP 状态下实测输入和标志位读写及输出位读取。即时回读不保证程序下一周期仍保持该值。新建空 CPU 尝试 RUN 返回 -52 IsEmpty。验证 RUN、从 RUN 转 STOP 和程序逻辑需要在保持 MCP 会话期间向指定虚拟 CPU 加载测试程序。
+| 现象 | 排查方法 |
+|---|---|
+| 找不到 `node` 或 `tia.mjs` | 重新打开终端，检查 `node --version`、当前目录和 ZIP 是否多解压了一层。 |
+| PowerShell 拒绝运行脚本 | 用 `Get-ExecutionPolicy -List` 检查策略。确认下载来源和脚本内容可信后，按组织策略处理下载文件的阻止标记。不要全局关闭脚本安全策略。 |
+| 编译报 `CS0006` 或找不到 DLL | 重做第 4 步，区分目录和文件路径。改过 `build.ps1` 后手动运行 `.\build.ps1`，避免继续使用旧程序。 |
+| `doctor` 正常，创建工程时仍报 `EngineeringSecurityException` | 枚举进程不代表有权启动工程会话。检查实际运行 Agent 的账户和登录令牌，按第 3 步处理。 |
+| `ConnectionError -10` | 检查 Advanced 运行时、许可和通信模式。在宿主机普通 PowerShell 中运行 `node tia.mjs doctor`，对比 Agent 沙箱结果。 |
+| `Requires local Softbus` | 在 Advanced 控制面板核对本地通信设置，确认 `node tia.mjs sim_instances` 返回 `Softbus`。 |
+| `IsEmpty -52` | `live.mjs` 对空 CPU 的测试预期出现此错误。若 `gate_loop` 报错，请检查日志中的下载结果、`PLC_1` 和卡目录，确认工程型号与仿真 CPU 匹配。 |
+| 客户端超时或没有工具 | 核对 Node 和脚本绝对路径，先在终端运行 `node smoke.mjs`。完整验收耗时更长，重试前先检查实例列表和已有报告。 |
+
+## 参考资料
 
 - [西门子 V21 Openness 概览](https://docs.tia.siemens.cloud/r/en-us/v21.1/what-s-new-in-tia-portal/changes-in-previous-versions-of-tia-portal/changes-in-tia-portal-v21/system-functions)
 - [PLCSIM Advanced API 手册](https://support.industry.siemens.com/cs/attachments/109997789/s7-plcsim_advanced_function_manual_API_en-US_en-US.pdf)
