@@ -1,0 +1,1090 @@
+{
+  "name": "DualMotor",
+  "table": "MotorSignals",
+  "blocks": [
+    {
+      "name": "Main",
+      "kind": "OB",
+      "file": "modular/Main.s7dcl",
+      "language": "LAD",
+      "dependsOn": [
+        "FC_Interlock",
+        "DB_Motor1",
+        "DB_Motor2"
+      ]
+    },
+    {
+      "name": "FC_Interlock",
+      "kind": "FC",
+      "file": "modular/FC_Interlock.scl",
+      "dependsOn": [
+        "DB_Global"
+      ]
+    },
+    {
+      "name": "DB_Motor1",
+      "kind": "InstanceDB",
+      "instanceOf": "FB_Motor"
+    },
+    {
+      "name": "DB_Motor2",
+      "kind": "InstanceDB",
+      "instanceOf": "FB_Motor"
+    },
+    {
+      "name": "FB_Motor",
+      "kind": "FB",
+      "file": "modular/FB_Motor.scl",
+      "dependsOn": [
+        "UDT_Motor"
+      ]
+    },
+    {
+      "name": "DB_Global",
+      "kind": "GlobalDB",
+      "file": "modular/DB_Global.db",
+      "dependsOn": [
+        "UDT_Motor"
+      ]
+    },
+    {
+      "name": "UDT_Motor",
+      "kind": "UDT",
+      "file": "modular/UDT_Motor.udt"
+    }
+  ],
+  "variables": {
+    "Inhibit": {
+      "address": "DB_Global.Inhibit",
+      "writable": true
+    },
+    "Start1": {
+      "address": "%I0.0",
+      "tag": false
+    },
+    "Stop1": {
+      "address": "%I0.1",
+      "tag": false
+    },
+    "Fault1": {
+      "address": "%I0.2",
+      "tag": false
+    },
+    "Drive1": {
+      "address": "%Q0.0"
+    },
+    "LocalDrive1": {
+      "address": "DB_Motor1.Drive",
+      "type": "Bool"
+    },
+    "LocalLatched1": {
+      "address": "DB_Motor1.Latched",
+      "type": "Bool"
+    },
+    "LocalStarts1": {
+      "address": "DB_Motor1.Starts",
+      "type": "DInt"
+    },
+    "LocalPrevCmd1": {
+      "address": "DB_Motor1.PrevCmd",
+      "type": "Bool"
+    },
+    "GlobalStartCmd1": {
+      "address": "DB_Global.Motor1.StartCmd",
+      "type": "Bool"
+    },
+    "GlobalStopCmd1": {
+      "address": "DB_Global.Motor1.StopCmd",
+      "type": "Bool"
+    },
+    "GlobalFault1": {
+      "address": "DB_Global.Motor1.Fault",
+      "type": "Bool"
+    },
+    "GlobalRunning1": {
+      "address": "DB_Global.Motor1.Running",
+      "type": "Bool"
+    },
+    "GlobalRunCount1": {
+      "address": "DB_Global.Motor1.RunCount",
+      "type": "DInt"
+    },
+    "Start2": {
+      "address": "%I0.3",
+      "tag": false
+    },
+    "Stop2": {
+      "address": "%I0.4",
+      "tag": false
+    },
+    "Fault2": {
+      "address": "%I0.5",
+      "tag": false
+    },
+    "Drive2": {
+      "address": "%Q0.1"
+    },
+    "LocalDrive2": {
+      "address": "DB_Motor2.Drive",
+      "type": "Bool"
+    },
+    "LocalLatched2": {
+      "address": "DB_Motor2.Latched",
+      "type": "Bool"
+    },
+    "LocalStarts2": {
+      "address": "DB_Motor2.Starts",
+      "type": "DInt"
+    },
+    "LocalPrevCmd2": {
+      "address": "DB_Motor2.PrevCmd",
+      "type": "Bool"
+    },
+    "GlobalStartCmd2": {
+      "address": "DB_Global.Motor2.StartCmd",
+      "type": "Bool"
+    },
+    "GlobalStopCmd2": {
+      "address": "DB_Global.Motor2.StopCmd",
+      "type": "Bool"
+    },
+    "GlobalFault2": {
+      "address": "DB_Global.Motor2.Fault",
+      "type": "Bool"
+    },
+    "GlobalRunning2": {
+      "address": "DB_Global.Motor2.Running",
+      "type": "Bool"
+    },
+    "GlobalRunCount2": {
+      "address": "DB_Global.Motor2.RunCount",
+      "type": "DInt"
+    }
+  },
+  "forbid": [
+    {
+      "Drive1": true,
+      "Drive2": true
+    }
+  ],
+  "tests": [
+    {
+      "name": "idle",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 0,
+        "LocalStarts1": 0,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "simultaneous",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 0,
+        "LocalStarts1": 0,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "held-command",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 0,
+        "LocalStarts1": 0,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "release",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 0,
+        "LocalStarts1": 0,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "start-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": true,
+        "LocalDrive1": true,
+        "LocalLatched1": true,
+        "GlobalRunning1": true,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "hold-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": true,
+        "LocalDrive1": true,
+        "LocalLatched1": true,
+        "GlobalRunning1": true,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "block-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": true,
+        "LocalDrive1": true,
+        "LocalLatched1": true,
+        "GlobalRunning1": true,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "stop-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": true,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": true,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "no-handover",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "release-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 0,
+        "LocalStarts2": 0,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "start-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": true,
+        "LocalDrive2": true,
+        "LocalLatched2": true,
+        "GlobalRunning2": true,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "hold-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": true,
+        "LocalDrive2": true,
+        "LocalLatched2": true,
+        "GlobalRunning2": true,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "block-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": true,
+        "LocalDrive2": true,
+        "LocalLatched2": true,
+        "GlobalRunning2": true,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "fault-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": true
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": true
+      }
+    },
+    {
+      "name": "fault-start",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": true
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": true
+      }
+    },
+    {
+      "name": "clear-fault-held",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "release-fault",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 1,
+        "LocalStarts1": 1,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "restart-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": true,
+        "LocalDrive1": true,
+        "LocalLatched1": true,
+        "GlobalRunning1": true,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "fault-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": true,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": true,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "clear-1",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 1,
+        "LocalStarts2": 1,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "restart-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": true,
+        "LocalDrive2": true,
+        "LocalLatched2": true,
+        "GlobalRunning2": true,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "stop-2",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": true,
+        "Stop2": true,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": true,
+        "LocalPrevCmd2": true,
+        "GlobalStopCmd2": true,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "release-stop",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 2,
+        "LocalStarts1": 2,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "start-1-again",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": true,
+        "LocalDrive1": true,
+        "LocalLatched1": true,
+        "GlobalRunning1": true,
+        "GlobalRunCount1": 3,
+        "LocalStarts1": 3,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "db-inhibit",
+      "set": {
+        "Inhibit": true,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 3,
+        "LocalStarts1": 3,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "db-release-held",
+      "set": {
+        "Inhibit": false,
+        "Start1": true,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 3,
+        "LocalStarts1": 3,
+        "GlobalStartCmd1": true,
+        "LocalPrevCmd1": true,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    },
+    {
+      "name": "final-idle",
+      "set": {
+        "Inhibit": false,
+        "Start1": false,
+        "Stop1": false,
+        "Fault1": false,
+        "Start2": false,
+        "Stop2": false,
+        "Fault2": false
+      },
+      "expect": {
+        "Drive1": false,
+        "LocalDrive1": false,
+        "LocalLatched1": false,
+        "GlobalRunning1": false,
+        "GlobalRunCount1": 3,
+        "LocalStarts1": 3,
+        "GlobalStartCmd1": false,
+        "LocalPrevCmd1": false,
+        "GlobalStopCmd1": false,
+        "GlobalFault1": false,
+        "Drive2": false,
+        "LocalDrive2": false,
+        "LocalLatched2": false,
+        "GlobalRunning2": false,
+        "GlobalRunCount2": 2,
+        "LocalStarts2": 2,
+        "GlobalStartCmd2": false,
+        "LocalPrevCmd2": false,
+        "GlobalStopCmd2": false,
+        "GlobalFault2": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "name": "GateTest",
+  "table": "GateSignals",
+  "blocks": [
+    {
+      "name": "Main",
+      "kind": "OB",
+      "language": "SCL",
+      "file": "Main.scl"
+    }
+  ],
+  "variables": {
+    "Enable": {
+      "address": "%I0.0"
+    },
+    "Block": {
+      "address": "%I0.1"
+    },
+    "Output": {
+      "address": "%Q0.0"
+    }
+  },
+  "tests": [
+    {
+      "name": "step1",
+      "set": {
+        "Enable": false,
+        "Block": false
+      },
+      "expect": {
+        "Output": false
+      }
+    },
+    {
+      "name": "step2",
+      "set": {
+        "Enable": true,
+        "Block": false
+      },
+      "expect": {
+        "Output": true
+      }
+    },
+    {
+      "name": "step3",
+      "set": {
+        "Enable": true,
+        "Block": true
+      },
+      "expect": {
+        "Output": false
+      }
+    },
+    {
+      "name": "step4",
+      "set": {
+        "Enable": false,
+        "Block": true
+      },
+      "expect": {
+        "Output": false
+      }
+    },
+    {
+      "name": "step5",
+      "set": {
+        "Enable": true,
+        "Block": false
+      },
+      "expect": {
+        "Output": true
+      }
+    },
+    {
+      "name": "step6",
+      "set": {
+        "Enable": false,
+        "Block": false
+      },
+      "expect": {
+        "Output": false
+      }
+    }
+  ]
+}

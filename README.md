@@ -2,6 +2,25 @@
 
 通过 CLI 和 MCP 在 Windows 上创建博途 V21 测试工程，将 SCL 或原生 LAD 程序编译到虚拟存储卡，并在 PLCSIM Advanced 中运行逻辑测试。仅用于本地仿真。该项目由社区独立开发。
 
+## v0.6 通用工程引擎
+
+Agent 可以直接提交一份 JSON 描述程序块、变量、依赖关系和顺序测试。更换工程只需换 JSON 与 PLC 源码。命令行支持引用文件，MCP 支持在请求中直接提交全部源码。首次部署请先按下文准备 Windows 环境。
+
+~~~powershell
+node tia.mjs project_validate tank.project.json
+node tia.mjs project_compile tank.project.json
+node tia.mjs project_run tank.project.json
+~~~
+
+只做静态校验时无需安装博途。分开执行 compile 和 run 会生成两个新工程，run 已包含编译。详见 [Agent 编写工程指南](PROJECTS.md)。
+
+| 可直接使用的配置 | 行为 | 测试步数 |
+|---|---|---|
+| [tank.project.json](tank.project.json) | 内联 SCL，液位迟滞控制，Int 数据块读写 | 7 |
+| [gate.project.json](gate.project.json) | SCL 组合逻辑，兼容 gate_loop | 6 |
+| [lad.project.json](lad.project.json) | SIMATIC SD 自锁，兼容 lad_loop | 13 |
+| [modular.project.json](modular.project.json) | LAD、SCL、UDT、FB、FC、实例 DB、互锁断言，兼容 modular_loop | 27 |
+
 ## 新主机部署
 
 在运行博途和 PLCSIM Advanced 的同一台 Windows 主机上部署。先用 CLI 验收，再按需接入 MCP。当前版本使用本机 Softbus 和 stdio，不提供远程服务。
@@ -77,6 +96,7 @@ Set-Location -LiteralPath 'C:\Tools\tia-v21-agent'
 .\build.ps1
 Test-Path .\Loop.exe
 node tia.mjs doctor
+node project.test.mjs
 node smoke.mjs
 ~~~
 
@@ -100,7 +120,7 @@ node tia.mjs gate_loop
 node tia.mjs modular_loop
 ~~~
 
-该命令创建独立的 `DualMotor.ap21`。它载入 [modular](modular) 目录中的六份源文件，编译并导出程序块，通过虚拟存储卡运行测试。默认编号由 V21 自动分配，实际编号以本次报告为准。
+该命令创建独立的 `DualMotor.ap21`。它根据 [modular.project.json](modular.project.json) 载入 [modular](modular) 中的源文件并生成实例 DB，编译并导出程序块，通过虚拟存储卡运行测试。默认编号由 V21 自动分配，实际编号以本次报告为准。
 
 | 源文件 | 工程对象及职责 |
 |---|---|
@@ -108,7 +128,7 @@ node tia.mjs modular_loop
 | [DB_Global.db](modular/DB_Global.db) | 两个 UDT 实例 Motor1、Motor2 和公共禁止位 Inhibit |
 | [FC_Interlock.scl](modular/FC_Interlock.scl) | 采集输入，根据上一周期运行状态及对方请求计算许可 |
 | [FB_Motor.scl](modular/FB_Motor.scl) | 上升沿启动、停止及故障优先、自保持、启动计数 |
-| [Instances.db](modular/Instances.db) | DB_Motor1 和 DB_Motor2 各自存储 FB_Motor 的静态状态 |
+| 配置中的两个 instanceOf 声明（Instances.db 仅为旧版参考） | DB_Motor1 和 DB_Motor2 各自存储 FB_Motor 的静态状态 |
 | [Main.s7dcl](modular/Main.s7dcl) | 原生 LAD OB1，先调用 FC，再分别通过两个实例 DB 调用同一个 FB |
 
 | 通道 | 启动 | 停止 | 故障 | 驱动输出 |
@@ -120,9 +140,9 @@ node tia.mjs modular_loop
 
 测试在同一个 RUN 会话内执行 27 步。每步写入模拟输入字节 IB0 和 `DB_Global.Inhibit`，在 3 秒内要求连续 5 次采样符合预期。程序读取两个输出、两个实例的 Drive、Latched、PrevCmd、Starts 及全局 DB 的命令、故障、Running、RunCount。采样发现两个输出同时有效即失败。最后两台均停止，启动计数分别为 3 和 2。未测试断电保持、逐扫描周期时序或生产设备安全功能。
 
-返回的 `project` 指向工程，`report` 指向本次 JSON 报告。`blocks` 和 `dataTypes` 列出工程对象，`exportDirectory` 下有 7 个 XML 及重新导出的 Main.s7dcl。报告中的 `I` 和 `Q` 为十进制输入字节和输出低两位，`expected` 依次为期望输出、两台启动次数，`starts` 为实例值与全局镜像值。工程和虚拟卡保留在本机，测试结束后释放新建实例。请勿将生成的工程、密钥和卡数据提交至公开仓库。
+返回的 `project` 指向工程，`report` 指向本次 JSON 报告。`blocks` 和 `dataTypes` 列出工程对象，`exportDirectory` 下有 7 个 XML 及重新导出的 Main.s7dcl。报告中的 `steps` 按别名记录 `expected` 和 `actual`，包括实例计数和全局镜像值。工程和虚拟卡保留在本机，测试结束后释放新建实例。请勿将生成的工程、密钥和卡数据提交至公开仓库。
 
-当前为固定双电机模板。更改变量名、地址或业务逻辑时也要修改 `Loop.cs` 中的导入和测试判据。没有为外部任意 PLC 暴露 DB 写入接口。
+复制工程配置后可调整依赖、源码与判据。没有为外部任意 PLC 暴露 DB 写入接口。
 
 ## LAD 电机启停自锁
 
@@ -157,15 +177,15 @@ node tia.mjs lad_loop
 | 6–9 | 0 → 1 → 0 → 0 | 1 → 1 → 1 → 0 | 均为 0 | 停止期间禁止启动 |
 | 10–13 | 1 → 1 → 0 → 0 | 0 → 1 → 1 → 0 | 1 → 0 → 0 → 0 | 再启动后同时按下，停止优先 |
 
-成功时返回 `passed: true`、`language: LAD` 和 13 条 PASS。跟随 `report` 找到本次目录，`Input/Main.s7dcl` 是本次输入快照，`Export/Main.s7dcl` 和 `Export/Main.xml` 由博途编译后导出，`report.json` 记录了下载、运行和清理结果。模板、变量表和预期值针对上述示例，换用其他控制逻辑时须同步调整 `Loop.cs` 中的变量和测试步骤。当前工具不自动推导任意梯形图的测试用例。
+成功时返回 `passed: true`、`language: LAD` 和 13 条 PASS。跟随 `report` 找到本次目录，`Input/Main.s7dcl` 是本次输入快照，`Export/Main.s7dcl` 和 `Export/Main.xml` 由博途编译后导出，`report.json` 记录了下载、运行和清理结果。模板、变量表和预期值针对上述示例，可在 lad.project.json 中调整变量和测试步骤。当前工具不自动推导任意梯形图的测试用例。
 
 ## GateTest 测试范围
 
-MCP 工具 gate_loop 参数为 {}。操作时间包括启动 V21 和编译，请为客户端预留数分钟。CLI 会在缺少 Loop.exe 或 Loop.cs 更新后调用 build.ps1，也可单独运行 .\build.ps1。运行 .\Loop.exe --probe 只检查新建空虚拟 CPU 的输入读写和释放。
+MCP 工具 gate_loop 参数为 {}。操作时间包括启动 V21 和编译，请为客户端预留数分钟。CLI 会在缺少 Loop.exe 或 Loop.cs、Engine.cs、build.ps1 更新后调用 build.ps1，也可单独运行 .\build.ps1。运行 .\Loop.exe --probe 只检查新建空虚拟 CPU 的输入读写和释放。
 
 完整路径由 Loop.cs 实现。新工程位于 runs 下的唯一目录，名为 GateTest，目标为 CPU 1511-1 PN（6ES7 511-1AL03-0AB0，V3.0），槽 2、3 各插入一个 16 点 DI、DQ 模块。仅在该新工程内替换默认 Main，导入工作区 Main.scl，执行设备编译，保存工程和编译日志输出。下载使用 DownloadProvider 的目录重载，要求明确选择 PlcSimulationAdvanced。检查 Card\SIMATIC.S7S\OMSSTORE 后将卡数据复制至新建且处于 Off 的 Softbus 实例的 SIMATIC_MC，随后上电并请求 RUN。无在线设备搜索、IP 下载或物理 PLC 回退路径。工程、卡文件和实例持久化目录保留供诊断。
 
-固定判据为 Q0.0 = I0.0 AND NOT I0.1。按 00、10、11、01、10、00 顺序施加输入，期望 0、1、0、0、1、0。每组须在 3 秒内连续 5 次读到正确输入、输出和 RUN 状态。全部通过后检查 STOP、断电并注销。只有收到六条通过记录、最终 GATE_LOOP_PASS 和退出码 0 才会返回 passed=true。修改 Main.scl 后不会自动改变判据。
+固定判据为 Q0.0 = I0.0 AND NOT I0.1。按 00、10、11、01、10、00 顺序施加输入，期望 0、1、0、0、1、0。每组须在 3 秒内连续 5 次读到正确输入、输出和 RUN 状态。全部通过后检查 STOP、断电并注销。只有收到六条通过记录、最终 PROJECT_PASS 和退出码 0 才会返回 passed=true。修改 Main.scl 后不会自动改变判据。
 
 本机已实测通过工程创建、编译、虚拟存储卡下载、RUN、六组信号、STOP 和释放。成功时 JSON 中的 project 指向 GateTest.ap21，report 指向本次运行目录的 report.json，stdout 包含编译与下载记录。失败时检查 stdout 和 details。每次运行新建独立目录，联调中失败的历史工程也会保留，请按报告中的路径打开已通过的工程。
 
@@ -202,11 +222,14 @@ node live.mjs
 }
 ~~~
 
-如果客户端找不到 Node.js，运行 `(Get-Command node).Source`，将 `command` 改为该可执行文件的绝对路径。重启客户端或重新连接服务，用 `tools/list` 确认能发现 15 个工具。先调用 `doctor`，再调用 `gate_loop`，两者参数均为 `{}`。后者会新建工程并运行完整验收，请为客户端预留数分钟。协议版本为 `2025-06-18`，结果在 `content[0].text` 中，以 JSON 编码。
+如果客户端找不到 Node.js，运行 `(Get-Command node).Source`，将 `command` 改为该可执行文件的绝对路径。重启客户端或重新连接服务，用 `tools/list` 确认能发现 18 个工具。先调用 `doctor`，再调用 `gate_loop`，两者参数均为 `{}`。后者会新建工程并运行完整验收，请为客户端预留数分钟。协议版本为 `2025-06-18`，结果在 `content[0].text` 中，以 JSON 编码。
 
 | 工具 | 参数 | 行为 |
 |---|---|---|
 | doctor / tia_processes / sim_instances | {} | 检查接口、列进程、列实例 |
+| project_validate | project 对象 | 离线校验并列出实际导入顺序 |
+| project_compile | project 对象 | 创建、编译和导出，无下载与仿真 |
+| project_run | project 对象 | 新建工程，编译、下载虚拟卡并执行配置中的测试 |
 | modular_loop | {} | 创建混合语言双电机工程并验证 27 步互锁、状态及 DB 读写。 |
 | lad_loop | {} | 导入和导出原生 LAD OB1，运行电机自锁 13 步测试。 |
 | gate_loop | {} | 创建工程、编译、下载至独立虚拟卡并执行六组测试。若当前会话已有自建 CPU，请先调用 sim_release。 |

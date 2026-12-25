@@ -3,11 +3,8 @@ import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
 import {once} from 'node:events'
-import {execFile} from 'node:child_process'
-import {promisify} from 'node:util'
-import {existsSync,statSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
-
+import {execute,fromPreset,presets,projectSchema,readProject} from './project.mjs'
+const actions=['project_validate','project_compile','project_run']
 const bridge = fileURLToPath(new URL('./bridge.ps1',import.meta.url))
 const shell = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
 const target = {instance:{type:'string',minLength:1,maxLength:256}}
@@ -17,6 +14,9 @@ function tool(name,description,properties={},readOnlyHint=true) {
     inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
 }
 const tools = [
+  tool('project_validate','Offline check of inline PLC spec. Returns topological import order.',{project:projectSchema}),
+  tool('project_compile','Build and export a new V21 project. Inline sources only. No virtual CPU.',{project:projectSchema},false),
+  tool('project_run','Compile inline PLC spec, load a fresh local Softbus CPU, run sequential tests and release.',{project:projectSchema},false),
   tool('modular_loop','Build DualMotor with LAD OB1, SCL FC/FB, UDT and global/instance DBs. Run 27 local Softbus tests.',{},false),
   tool('lad_loop','Build a native LAD MotorLAD project from Main.s7dcl, export it and run 13 Softbus checks.',{},false),
   tool('gate_loop','Create and compile a fresh GateTest V21 project from local Main.scl. Download to a new virtual card and test six Softbus samples. Requires Openness.',{},false),
@@ -33,49 +33,6 @@ const tools = [
     {...target,address:address('IM'),value:{type:'boolean'}},false)
 ]
 let worker, lines, closed, owned
-const loops = {
-  gate_loop: {args:[],count:6,language:'SCL'},
-  lad_loop: {args:['--lad'],count:13,language:'LAD'},
-  modular_loop: {args:['--modular'],count:27,language:'LAD+SCL'}
-}
-async function runLoop(name) {
-  const {args,count,language}=loops[name]
-  const cwd=fileURLToPath(new URL('.',import.meta.url))
-  const exe=join(cwd,'Loop.exe')
-  try {
-    if(!existsSync(exe) || statSync(exe).mtimeMs<statSync(join(cwd,'Loop.cs')).mtimeMs) {
-      await promisify(execFile)(shell,['-NoProfile','-NonInteractive','-File',join(cwd,'build.ps1')],{cwd,windowsHide:true})
-    }
-    const {stdout}=await promisify(execFile)(exe,args,{cwd,windowsHide:true,maxBuffer:8*1024*1024})
-    const cases=stdout.match(/^CASE .* PASS\r?$/gm)??[]
-    if(!stdout.trimEnd().endsWith(name.toUpperCase()+'_PASS') || cases.length!==count)
-      return {error:'Missing verification evidence',stdout}
-    const project=stdout.match(/^Project (.+\.ap21)\r?$/m)?.[1]
-    const root=stdout.match(/^Root (.+)\r?$/m)?.[1]
-    if(!root || !project) return {error:'Missing project path',stdout}
-    const report=join(root,'report.json')
-    const result={passed:true,language,project,report,cases:cases.map(x=>x.trim()),stdout}
-    if(name==='modular_loop') {
-      result.exportDirectory=join(root,'Export')
-      result.blocks=[...stdout.matchAll(/^BLOCK (\S+) (\S+) (\d+) (\S+)/gm)]
-        .map(([,name,type,number,language])=>({name,type,number:Number(number),language}))
-      result.blocks.unshift({name:'Main',type:'OB',number:1,language:'LAD'})
-      result.dataTypes=['UDT_Motor']
-      for(const block of result.blocks) {
-        if(block.type==='InstanceDB') block.instanceOf='FB_Motor'
-      }
-      if(result.blocks.length!==6 || ![...result.blocks.map(b=>b.name),...result.dataTypes]
-        .every(id=>existsSync(join(result.exportDirectory,id+'.xml'))))
-        return {error:'Missing modular block exports',passed:false,stdout}
-    }
-    writeFileSync(report,JSON.stringify(result,null,2),{flag:'wx'})
-    return result
-  } catch(e) {
-    const details=e.stderr || e.message
-    return {error:details.includes('Siemens TIA Openness')?'Check Openness membership and sign out/in to refresh Windows token':details,
-      passed:false,stdout:e.stdout,details}
-  }
-}
 async function invoke(name,args={}) {
   const schema=tools.find(t=>t.name===name)?.inputSchema
   if(!schema || !args || typeof args!=='object' || Array.isArray(args) ||
@@ -84,7 +41,12 @@ async function invoke(name,args={}) {
       return typeof v!==p.type || (p.pattern && !new RegExp(p.pattern).test(v)) ||
         v.length<p.minLength || v.length>p.maxLength
     })) return {error:'Invalid tool or arguments'}
-  if(Object.hasOwn(loops,name)) return owned ? {error:'Release the session CPU first'} : runLoop(name)
+  if(Object.hasOwn(presets,name) || actions.includes(name)) {
+    if(owned && name!=='project_validate') return {error:'Release the session CPU first'}
+    try {
+      return Object.hasOwn(presets,name) ? await execute('project_run',fromPreset(name)) : await execute(name,args.project)
+    } catch(e) {return {error:e.message,passed:false}}
+  }
   if(!worker) {
     worker=spawn(shell,['-NoProfile','-NonInteractive','-File',bridge],{windowsHide:true,stdio:['pipe','pipe','inherit']})
     closed=once(worker,'close').catch(()=>[1])
@@ -111,7 +73,7 @@ async function rpc(req) {
   let result
   switch(method) {
     case 'initialize':
-      result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'tia-local',version:'0.5.0'}}
+      result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'tia-local',version:'0.6.0'}}
       break
     case 'ping': result={}; break
     case 'tools/list': result={tools}; break
@@ -152,9 +114,10 @@ try {
   } else {
     let data
     try {
-      if(!cmd || cmd==='--help') data={tools,usage:'node tia.mjs modular_loop | lad_loop | gate_loop | batch example.json | mcp | sim_read_bit NAME Q0.0'}
+      if(!cmd || cmd==='--help') data={tools,usage:'node tia.mjs project_validate|project_compile|project_run spec.json | modular_loop | lad_loop | gate_loop | batch example.json | mcp | sim_read_bit NAME Q0.0'}
       else if(cmd==='batch' && args.length===1) data=await batch(args[0])
-      else if(Object.hasOwn(loops,cmd) && !args.length) data=await invoke(cmd)
+      else if(actions.includes(cmd) && args.length===1) data=await invoke(cmd,{project:readProject(args[0])})
+      else if(Object.hasOwn(presets,cmd) && !args.length) data=await invoke(cmd)
       else if(tools.find(t=>t.name===cmd)?.annotations.readOnlyHint===false) data={error:'Use batch or mcp for session operations'}
       else if(args.length>2) data={error:'Invalid argument count'}
       else data=await invoke(cmd,Object.fromEntries(args.map((v,i)=>[['instance','address'][i],v])))

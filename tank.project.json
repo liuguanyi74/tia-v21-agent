@@ -1,0 +1,116 @@
+{
+  "name": "TankLevel",
+  "table": "TankIO",
+  "blocks": [
+    {
+      "name": "Main",
+      "kind": "OB",
+      "dependsOn": [
+        "UpdateTank"
+      ],
+      "source": "ORGANIZATION_BLOCK \"Main\"\n{ S7_Optimized_Access := 'TRUE' }\nVERSION : 0.1\nBEGIN\n    \"UpdateTank\"();\n    \"FillValve\" := \"TankData\".Filling;\nEND_ORGANIZATION_BLOCK\n"
+    },
+    {
+      "name": "UpdateTank",
+      "kind": "FC",
+      "dependsOn": [
+        "TankData"
+      ],
+      "source": "FUNCTION \"UpdateTank\" : Void\nVERSION : 0.1\nBEGIN\n    IF NOT \"LevelEnable\" OR \"TankData\".Level >= 80 THEN\n        \"TankData\".Filling := FALSE;\n    ELSIF \"TankData\".Level <= 20 THEN\n        \"TankData\".Filling := TRUE;\n    END_IF;\nEND_FUNCTION\n"
+    },
+    {
+      "name": "TankData",
+      "kind": "GlobalDB",
+      "source": "DATA_BLOCK \"TankData\"\n{ S7_Optimized_Access := 'TRUE' }\nVERSION : 0.1\n    VAR\n        Level : Int;\n        Filling : Bool;\n    END_VAR\nBEGIN\nEND_DATA_BLOCK\n"
+    }
+  ],
+  "variables": {
+    "LevelEnable": {
+      "address": "%I1.2"
+    },
+    "FillValve": {
+      "address": "%Q1.3"
+    },
+    "Level": {
+      "address": "TankData.Level",
+      "type": "Int",
+      "writable": true
+    },
+    "Filling": {
+      "address": "TankData.Filling"
+    }
+  },
+  "tests": [
+    {
+      "name": "disabled",
+      "set": {
+        "LevelEnable": false,
+        "Level": 10
+      },
+      "expect": {
+        "FillValve": false,
+        "Filling": false
+      }
+    },
+    {
+      "name": "enable",
+      "set": {
+        "LevelEnable": true
+      },
+      "expect": {
+        "FillValve": true,
+        "Filling": true
+      }
+    },
+    {
+      "name": "hold-on",
+      "set": {
+        "Level": 50
+      },
+      "expect": {
+        "FillValve": true,
+        "Filling": true
+      }
+    },
+    {
+      "name": "high-limit",
+      "set": {
+        "Level": 80
+      },
+      "expect": {
+        "FillValve": false,
+        "Filling": false
+      }
+    },
+    {
+      "name": "hold-off",
+      "set": {
+        "Level": 50
+      },
+      "expect": {
+        "FillValve": false,
+        "Filling": false
+      }
+    },
+    {
+      "name": "low-limit",
+      "set": {
+        "Level": 20
+      },
+      "expect": {
+        "FillValve": true,
+        "Filling": true
+      }
+    },
+    {
+      "name": "disable",
+      "set": {
+        "LevelEnable": false
+      },
+      "expect": {
+        "FillValve": false,
+        "Filling": false
+      }
+    }
+  ]
+}

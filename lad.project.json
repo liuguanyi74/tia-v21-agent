@@ -1,0 +1,155 @@
+{
+  "name": "MotorLAD",
+  "table": "MotorSignals",
+  "blocks": [
+    {
+      "name": "Main",
+      "kind": "OB",
+      "language": "LAD",
+      "file": "Main.s7dcl"
+    }
+  ],
+  "variables": {
+    "StartCmd": {
+      "address": "%I0.0"
+    },
+    "StopCmd": {
+      "address": "%I0.1"
+    },
+    "MotorOn": {
+      "address": "%Q0.0"
+    }
+  },
+  "tests": [
+    {
+      "name": "step1",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step2",
+      "set": {
+        "StartCmd": true,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": true
+      }
+    },
+    {
+      "name": "step3",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": true
+      }
+    },
+    {
+      "name": "step4",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step5",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step6",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step7",
+      "set": {
+        "StartCmd": true,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step8",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step9",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step10",
+      "set": {
+        "StartCmd": true,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": true
+      }
+    },
+    {
+      "name": "step11",
+      "set": {
+        "StartCmd": true,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step12",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": true
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    },
+    {
+      "name": "step13",
+      "set": {
+        "StartCmd": false,
+        "StopCmd": false
+      },
+      "expect": {
+        "MotorOn": false
+      }
+    }
+  ]
+}
