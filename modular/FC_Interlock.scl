@@ -1,0 +1,14 @@
+FUNCTION "FC_Interlock" : Void
+VERSION : 0.1
+BEGIN
+    "DB_Global".Motor1.StartCmd := %I0.0;
+    "DB_Global".Motor1.StopCmd := %I0.1;
+    "DB_Global".Motor1.Fault := %I0.2;
+    "DB_Global".Motor2.StartCmd := %I0.3;
+    "DB_Global".Motor2.StopCmd := %I0.4;
+    "DB_Global".Motor2.Fault := %I0.5;
+    "DB_Global".Motor1.Permit := NOT "DB_Global".Inhibit AND NOT "DB_Global".Motor2.Running
+        AND ("DB_Global".Motor1.Running OR NOT "DB_Global".Motor2.StartCmd);
+    "DB_Global".Motor2.Permit := NOT "DB_Global".Inhibit AND NOT "DB_Global".Motor1.Running
+        AND ("DB_Global".Motor2.Running OR NOT "DB_Global".Motor1.StartCmd);
+END_FUNCTION

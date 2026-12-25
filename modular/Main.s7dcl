@@ -1,0 +1,25 @@
+{
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+ORGANIZATION_BLOCK "Main"
+    { S7_Language := "LAD" }
+    NETWORK
+        RUNG wire#powerrail
+            "FC_Interlock"()
+        END_RUNG
+    END_NETWORK
+    { S7_Language := "LAD" }
+    NETWORK
+        RUNG wire#powerrail
+            "DB_Motor1"( Motor := "DB_Global".Motor1, Drive => "Drive1" )
+        END_RUNG
+    END_NETWORK
+    { S7_Language := "LAD" }
+    NETWORK
+        RUNG wire#powerrail
+            "DB_Motor2"( Motor := "DB_Global".Motor2, Drive => "Drive2" )
+        END_RUNG
+    END_NETWORK
+END_ORGANIZATION_BLOCK

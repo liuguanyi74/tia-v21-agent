@@ -1,0 +1,20 @@
+{
+    S7_Optimized := "TRUE";
+    S7_PreferredLanguage := "LAD";
+    S7_Version := "0.1"
+}
+ORGANIZATION_BLOCK "Main"
+    { S7_Language := "LAD" }
+    NETWORK
+        RUNG wire#powerrail
+            I_Contact( "StopCmd" )
+            wire#w1
+            Contact( "StartCmd" )
+            wire#w2
+            Coil( "MotorOn" )
+        END_RUNG
+        RUNG wire#w1
+            Contact( "MotorOn" )
+        END_RUNG wire#w2
+    END_NETWORK
+END_ORGANIZATION_BLOCK

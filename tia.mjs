@@ -17,6 +17,8 @@ function tool(name,description,properties={},readOnlyHint=true) {
     inputSchema:{type:'object',properties,required:Object.keys(properties),additionalProperties:false}}
 }
 const tools = [
+  tool('modular_loop','Build DualMotor with LAD OB1, SCL FC/FB, UDT and global/instance DBs. Run 27 local Softbus tests.',{},false),
+  tool('lad_loop','Build a native LAD MotorLAD project from Main.s7dcl, export it and run 13 Softbus checks.',{},false),
   tool('gate_loop','Create and compile a fresh GateTest V21 project from local Main.scl. Download to a new virtual card and test six Softbus samples. Requires Openness.',{},false),
   tool('doctor','Check TIA and simulation connectivity. Inspect tiaError and simError.'),
   tool('tia_processes','List local TIA Portal processes.'),
@@ -31,22 +33,41 @@ const tools = [
     {...target,address:address('IM'),value:{type:'boolean'}},false)
 ]
 let worker, lines, closed, owned
-async function gateLoop() {
+const loops = {
+  gate_loop: {args:[],count:6,language:'SCL'},
+  lad_loop: {args:['--lad'],count:13,language:'LAD'},
+  modular_loop: {args:['--modular'],count:27,language:'LAD+SCL'}
+}
+async function runLoop(name) {
+  const {args,count,language}=loops[name]
   const cwd=fileURLToPath(new URL('.',import.meta.url))
   const exe=join(cwd,'Loop.exe')
   try {
     if(!existsSync(exe) || statSync(exe).mtimeMs<statSync(join(cwd,'Loop.cs')).mtimeMs) {
       await promisify(execFile)(shell,['-NoProfile','-NonInteractive','-File',join(cwd,'build.ps1')],{cwd,windowsHide:true})
     }
-    const {stdout}=await promisify(execFile)(exe,[],{cwd,windowsHide:true,maxBuffer:8*1024*1024})
+    const {stdout}=await promisify(execFile)(exe,args,{cwd,windowsHide:true,maxBuffer:8*1024*1024})
     const cases=stdout.match(/^CASE .* PASS\r?$/gm)??[]
-    if(!stdout.trimEnd().endsWith('GATE_LOOP_PASS') || cases.length!==6)
+    if(!stdout.trimEnd().endsWith(name.toUpperCase()+'_PASS') || cases.length!==count)
       return {error:'Missing verification evidence',stdout}
     const project=stdout.match(/^Project (.+\.ap21)\r?$/m)?.[1]
     const root=stdout.match(/^Root (.+)\r?$/m)?.[1]
     if(!root || !project) return {error:'Missing project path',stdout}
     const report=join(root,'report.json')
-    const result={passed:true,project,report,cases:cases.map(x=>x.trim()),stdout}
+    const result={passed:true,language,project,report,cases:cases.map(x=>x.trim()),stdout}
+    if(name==='modular_loop') {
+      result.exportDirectory=join(root,'Export')
+      result.blocks=[...stdout.matchAll(/^BLOCK (\S+) (\S+) (\d+) (\S+)/gm)]
+        .map(([,name,type,number,language])=>({name,type,number:Number(number),language}))
+      result.blocks.unshift({name:'Main',type:'OB',number:1,language:'LAD'})
+      result.dataTypes=['UDT_Motor']
+      for(const block of result.blocks) {
+        if(block.type==='InstanceDB') block.instanceOf='FB_Motor'
+      }
+      if(result.blocks.length!==6 || ![...result.blocks.map(b=>b.name),...result.dataTypes]
+        .every(id=>existsSync(join(result.exportDirectory,id+'.xml'))))
+        return {error:'Missing modular block exports',passed:false,stdout}
+    }
     writeFileSync(report,JSON.stringify(result,null,2),{flag:'wx'})
     return result
   } catch(e) {
@@ -63,7 +84,7 @@ async function invoke(name,args={}) {
       return typeof v!==p.type || (p.pattern && !new RegExp(p.pattern).test(v)) ||
         v.length<p.minLength || v.length>p.maxLength
     })) return {error:'Invalid tool or arguments'}
-  if(name==='gate_loop') return owned ? {error:'Release the session CPU first'} : gateLoop()
+  if(Object.hasOwn(loops,name)) return owned ? {error:'Release the session CPU first'} : runLoop(name)
   if(!worker) {
     worker=spawn(shell,['-NoProfile','-NonInteractive','-File',bridge],{windowsHide:true,stdio:['pipe','pipe','inherit']})
     closed=once(worker,'close').catch(()=>[1])
@@ -90,7 +111,7 @@ async function rpc(req) {
   let result
   switch(method) {
     case 'initialize':
-      result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'tia-local',version:'0.3.0'}}
+      result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'tia-local',version:'0.5.0'}}
       break
     case 'ping': result={}; break
     case 'tools/list': result={tools}; break
@@ -131,9 +152,9 @@ try {
   } else {
     let data
     try {
-      if(!cmd || cmd==='--help') data={tools,usage:'node tia.mjs batch example.json | mcp | sim_read_bit NAME Q0.0'}
+      if(!cmd || cmd==='--help') data={tools,usage:'node tia.mjs modular_loop | lad_loop | gate_loop | batch example.json | mcp | sim_read_bit NAME Q0.0'}
       else if(cmd==='batch' && args.length===1) data=await batch(args[0])
-      else if(cmd==='gate_loop' && !args.length) data=await invoke(cmd)
+      else if(Object.hasOwn(loops,cmd) && !args.length) data=await invoke(cmd)
       else if(tools.find(t=>t.name===cmd)?.annotations.readOnlyHint===false) data={error:'Use batch or mcp for session operations'}
       else if(args.length>2) data={error:'Invalid argument count'}
       else data=await invoke(cmd,Object.fromEntries(args.map((v,i)=>[['instance','address'][i],v])))

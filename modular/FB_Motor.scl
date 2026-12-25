@@ -1,0 +1,26 @@
+FUNCTION_BLOCK "FB_Motor"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR_OUTPUT
+      Drive : Bool;
+   END_VAR
+   VAR_IN_OUT
+      Motor : "UDT_Motor";
+   END_VAR
+   VAR
+      Latched : Bool;
+      PrevCmd : Bool;
+      Starts : DInt;
+   END_VAR
+BEGIN
+    IF #Motor.StopCmd OR #Motor.Fault OR NOT #Motor.Permit THEN
+        #Latched := FALSE;
+    ELSIF #Motor.StartCmd AND NOT #PrevCmd AND NOT #Latched THEN
+        #Latched := TRUE;
+        #Starts := #Starts + 1;
+    END_IF;
+    #PrevCmd := #Motor.StartCmd;
+    #Drive := #Latched;
+    #Motor.Running := #Latched;
+    #Motor.RunCount := #Starts;
+END_FUNCTION_BLOCK

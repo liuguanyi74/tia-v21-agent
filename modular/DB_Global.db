@@ -1,0 +1,10 @@
+DATA_BLOCK "DB_Global"
+{ S7_Optimized_Access := 'TRUE' }
+VERSION : 0.1
+   VAR
+      Inhibit : Bool;
+      Motor1 : "UDT_Motor";
+      Motor2 : "UDT_Motor";
+   END_VAR
+BEGIN
+END_DATA_BLOCK
